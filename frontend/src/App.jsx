@@ -6,6 +6,7 @@ import './App.css'
 import Anketa from './Anketa.jsx'
 import Glasanje from './Glasanje.jsx'
 import Moje_ankete from './Moje_ankete.jsx'
+import Registracija from './Registracija.jsx'
 
 function App() {
   // const [count, setCount] = useState(0)
@@ -18,6 +19,9 @@ function App() {
   }
   if (window.location.pathname === '/moje_ankete') {
     return <Moje_ankete/>
+  }
+  if (window.location.pathname === '/registracija') {
+    return <Registracija/>
   }
 
   return (
@@ -35,7 +39,11 @@ function App() {
         </a>
         <br></br>
         <a className="anketa-link" href="/moje_ankete">
-          moje ankete
+          Moje ankete
+        </a>
+        <br></br>
+        <a className="anketa-link" href="/registracija">
+          Registracija
         </a>
       </div>
     </div>
