@@ -1,4 +1,5 @@
 import './App.css'
+import Kalendar from './Kalendar.jsx'
 import { useState } from 'react'
 
 function Anketa() {
@@ -82,15 +83,23 @@ function Anketa() {
           onChange={(e) => setOpis(e.target.value)}
         />
 
-        <div>DIV ZA KALENDAR</div>
-
-        <label htmlFor="anketa-datum">Odaberi datum i vrijeme termina</label>
-        <input
-          id="anketa-datum"
-          type="date"
-          value={datum}
-          onChange={(e) => setDatum(e.target.value)}
+        
+        <Kalendar 
+          odabraniDatum={datum} 
+          onOdabirDatuma={ (noviDatum) => {
+            setDatum(noviDatum)
+            if (!od) setOd('10:00')
+              if (!doVremena) setDoVremena('11:00')
+          }} 
+          termini={termini} 
         />
+
+        <p>
+          { datum ? `Odabrani datum: ${datum.split('-').reverse().join('.')}`
+          : 'Odaberi datum u kalendaru, zatim unesi vrijeme termina.'}
+        </p>
+
+
         <input type="time" aria-label="Od" value={od} onChange={(e) => setOd(e.target.value)} />
         <input type="time" aria-label="Do" value={doVremena} onChange={(e) => setDoVremena(e.target.value)} />
         <button type="button" onClick={dodajTermin}>

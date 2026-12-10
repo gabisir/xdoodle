@@ -1,0 +1,133 @@
+.kalendar {
+  width: 100%;
+  max-width: 640px;
+  margin: 20px auto;
+  padding: 20px;
+  box-sizing: border-box;
+  background: #191919;
+  color: white;
+  border: 1px solid #383838;
+  border-radius: 12px;
+}
+
+.kalendar button {
+  background: #282828;
+  color: white;
+  border: 1px solid #404040;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.kalendar button:hover {
+  background: #363636;
+}
+
+.kalendar button:focus-visible {
+  outline: 2px solid #4b8b5e;
+  outline-offset: 2px;
+}
+
+.kalendar-zaglavlje {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.kalendar-zaglavlje h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  text-align: center;
+}
+
+.kalendar > button {
+  display: block;
+  margin: 0 auto;
+}
+
+.kalendar-mreza {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 16px;
+}
+
+.kalendar-naziv-dana {
+  padding: 8px 0;
+  color: #bbbbbb;
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.kalendar .kalendar-dan {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  height: 60px;
+  padding: 0;
+  font-size: 1.05rem;
+}
+
+.kalendar .kalendar-dan.danas {
+  border: 2px solid #4b8b5e;
+}
+
+.kalendar .kalendar-dan.odabran {
+  background: #4b8b5e;
+  color: #111111;
+  border-color: #4b8b5e;
+  font-weight: bold;
+}
+
+.kalendar .kalendar-dan.odabran:hover {
+  background: #70aa81;
+}
+
+.kalendar .kalendar-dan.odabran.danas {
+  box-shadow: inset 0 0 0 2px #111111;
+}
+
+.kalendar-broj-termina {
+  position: absolute;
+  bottom: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: #4b8b5e;
+  color: #111111;
+  font-size: 0.65rem;
+}
+
+.kalendar-dan.odabran .kalendar-broj-termina {
+  background: #111111;
+  color: #4b8b5e;
+}
+
+.kalendar .kalendar-dan:has(.kalendar-broj-termina) {
+  padding-bottom: 10px;
+}
+
+@media (max-width: 480px) {
+  .kalendar {
+    padding: 10px;
+  }
+
+  .kalendar-mreza {
+    gap: 3px;
+  }
+
+  .kalendar .kalendar-dan {
+    height: 52px;
+  }
+}
