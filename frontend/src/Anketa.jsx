@@ -1,5 +1,9 @@
 import './App.css'
 import Kalendar from './Kalendar.jsx'
+
+import { TimePicker } from 'antd'
+import dayjs from 'dayjs'
+
 import { useState } from 'react'
 
 function Anketa() {
@@ -12,9 +16,15 @@ function Anketa() {
   const [doVremena, setDoVremena] = useState('')
   const [termini, setTermini] = useState([])
   const [greska, setGreska] = useState('')
+  const [formatVremena, setFormatVremena] = useState('24h')
 
   function dodajTermin() {
+    setGreska('')
     if (!datum || !od || !doVremena) return
+    if (doVremena <= od) {
+      setGreska("Kraj termina mora biti nakon početka.")
+      return
+    }
     setTermini([
       ...termini,
       {
@@ -37,6 +47,15 @@ function Anketa() {
     if (!res.ok) return setGreska(podaci.greska)
 
     window.location.href = `/glasanje?id=${podaci.anketa_id}`
+  }
+
+  function prikaziVrijeme(vrijeme) {
+    return new Date(vrijeme).toLocaleTimeString(
+      formatVremena === '12h' ? 'en-US' : 'hr-HR', {
+      hour: '2-digit', 
+      minute: '2-digit', 
+      hourCycle: formatVremena === '12h' ? 'h12' : 'h23'
+    })
   }
 
   return (
@@ -89,7 +108,7 @@ function Anketa() {
           onOdabirDatuma={ (noviDatum) => {
             setDatum(noviDatum)
             if (!od) setOd('10:00')
-              if (!doVremena) setDoVremena('11:00')
+            if (!doVremena) setDoVremena('11:00')
           }} 
           termini={termini} 
         />
@@ -99,9 +118,34 @@ function Anketa() {
           : 'Odaberi datum u kalendaru, zatim unesi vrijeme termina.'}
         </p>
 
+          <label htmlFor='format-vremena'>Format vremena: </label>
+          <select
+            id='format-vremena'
+            value={formatVremena}
+            onChange={ (f) => setFormatVremena(f.target.value)}
+          >
+            <option value="24h">24-satni</option>
+            <option value="12h">AM/PM</option>
+          </select>
 
-        <input type="time" aria-label="Od" value={od} onChange={(e) => setOd(e.target.value)} />
-        <input type="time" aria-label="Do" value={doVremena} onChange={(e) => setDoVremena(e.target.value)} />
+        <span>Od: </span>
+        <TimePicker
+          value={od ? dayjs(`2000-01-01T${od}`) : null}
+          onChange={ (vrijeme) => setOd(vrijeme ? vrijeme.format('HH:mm') : '') }
+          format={formatVremena === '12h' ? 'hh:mm A' : 'HH:mm'}
+          use12Hours={formatVremena === '12h'}
+          needConfirm={false}
+        />
+        
+        <span>Do: </span>
+        <TimePicker
+          value={doVremena ? dayjs(`2000-01-01T${doVremena}`) : null}
+          onChange={ (vrijeme) => setDoVremena(vrijeme ? vrijeme.format('HH:mm') : '') }
+          format={formatVremena === '12h' ? 'hh:mm A' : 'HH:mm'}
+          use12Hours={formatVremena === '12h'}
+          needConfirm={false}
+        />
+
         <button type="button" onClick={dodajTermin}>
           Dodaj termin
         </button>
@@ -109,8 +153,8 @@ function Anketa() {
         <ul>
           {termini.map((t, i) => (
             <li key={i}>
-              {new Date(t.vrijeme_pocetka).toLocaleString('hr-HR')} –{' '}
-              {new Date(t.vrijeme_kraja).toLocaleTimeString('hr-HR')}
+              {new Date(t.vrijeme_pocetka).toLocaleDateString('hr-HR')}{' '}
+              {prikaziVrijeme(t.vrijeme_pocetka)}{' - '}{prikaziVrijeme(t.vrijeme_kraja)}
             </li>
           ))}
         </ul>
@@ -120,7 +164,7 @@ function Anketa() {
         <button type="submit" className="anketa-submit">
           Kreiraj anketu
         </button>
-        {greska && <p role="alert">{greska}</p>}
+        {greska && <p className="poruka-greske" role="alert">{greska}</p>}
       </form>
     </main>
   )
