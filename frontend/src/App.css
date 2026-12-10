@@ -278,3 +278,12 @@
   color: rgb(140, 157, 157);
   
 }
+
+.anketa-form .poruka-greske {
+  color: #cc4646;
+  font-weight: bold;
+  text-align: center;
+  padding: 12px;
+  background: #fff0f0;
+  border-radius: 6px;
+}
