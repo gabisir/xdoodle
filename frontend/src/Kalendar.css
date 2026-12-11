@@ -1,31 +1,30 @@
 .kalendar {
   width: 100%;
   max-width: 640px;
-  margin: 20px auto;
-  padding: 20px;
-  box-sizing: border-box;
-  background: #191919;
-  color: white;
-  border: 1px solid #383838;
-  border-radius: 12px;
+  margin: 16px auto;
+  padding: 16px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
 }
 
 .kalendar button {
-  background: #282828;
-  color: white;
-  border: 1px solid #404040;
-  border-radius: 6px;
+  background: #fff;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
   padding: 8px 12px;
   font: inherit;
   cursor: pointer;
 }
 
 .kalendar button:hover {
-  background: #363636;
+  background: var(--primary-bg);
 }
 
 .kalendar button:focus-visible {
-  outline: 2px solid #4b8b5e;
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
@@ -41,6 +40,7 @@
   margin: 0;
   font-size: 1.1rem;
   text-align: center;
+  text-transform: capitalize;
 }
 
 .kalendar > button {
@@ -57,7 +57,7 @@
 
 .kalendar-naziv-dana {
   padding: 8px 0;
-  color: #bbbbbb;
+  color: var(--muted);
   font-size: 0.8rem;
   text-align: center;
 }
@@ -69,28 +69,28 @@
   justify-content: center;
   width: 100%;
   min-width: 0;
-  height: 60px;
+  height: 56px;
   padding: 0;
   font-size: 1.05rem;
 }
 
 .kalendar .kalendar-dan.danas {
-  border: 2px solid #4b8b5e;
+  border: 2px solid var(--primary);
 }
 
 .kalendar .kalendar-dan.odabran {
-  background: #4b8b5e;
-  color: #111111;
-  border-color: #4b8b5e;
-  font-weight: bold;
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+  font-weight: 700;
 }
 
 .kalendar .kalendar-dan.odabran:hover {
-  background: #70aa81;
+  background: var(--primary-dark);
 }
 
 .kalendar .kalendar-dan.odabran.danas {
-  box-shadow: inset 0 0 0 2px #111111;
+  box-shadow: inset 0 0 0 2px #fff;
 }
 
 .kalendar-broj-termina {
@@ -102,16 +102,15 @@
   min-width: 16px;
   height: 16px;
   padding: 0 3px;
-  box-sizing: border-box;
   border-radius: 10px;
-  background: #4b8b5e;
-  color: #111111;
+  background: var(--primary);
+  color: #fff;
   font-size: 0.65rem;
 }
 
 .kalendar-dan.odabran .kalendar-broj-termina {
-  background: #111111;
-  color: #4b8b5e;
+  background: #fff;
+  color: var(--primary);
 }
 
 .kalendar .kalendar-dan:has(.kalendar-broj-termina) {
@@ -128,6 +127,6 @@
   }
 
   .kalendar .kalendar-dan {
-    height: 52px;
+    height: 48px;
   }
 }
