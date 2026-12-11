@@ -1,5 +1,11 @@
 import { useState } from "react";
 import './Kalendar.css'
+import dayjs from 'dayjs'
+import utc from 'dayjs/plugin/utc'
+import timezone from 'dayjs/plugin/timezone'
+
+dayjs.extend(utc)
+dayjs.extend(timezone)
 
 
 function formatirajDatum(datum) {
@@ -10,26 +16,25 @@ function formatirajDatum(datum) {
 }
 
 
-function Kalendar( {odabraniDatum, onOdabirDatuma, termini = []} ) {
+function Kalendar( {odabraniDatum, onOdabirDatuma, termini = [], vremenskaZona} ) {
     const [prikazaniMjesec, setPrikazaniMjesec] = useState( () => {
-        const danas = new Date()
-        return new Date(danas.getFullYear(), danas.getMonth(), 1)
+        const danas = dayjs().tz(vremenskaZona)
+        return new Date(danas.year(), danas.month(), 1)
     })
 
     const godina = prikazaniMjesec.getFullYear()
     const mjesec = prikazaniMjesec.getMonth()
     
-    const danas = formatirajDatum(new Date())
+    const danas = dayjs().tz(vremenskaZona).format('YYYY-MM-DD')
 
     function prikaziDanas() {
-        const datum = new Date()
-        setPrikazaniMjesec(new Date(datum.getFullYear(), datum.getMonth(), 1))
+        const datum = dayjs().tz(vremenskaZona)
+        setPrikazaniMjesec(new Date(datum.year(), datum.month(), 1))
     }
 
     function brojTerminaZaDatum(dat) {
         return termini.filter( (t) => {
-            const pocetak = new Date(t.vrijeme_pocetka)
-            return formatirajDatum(pocetak) === dat
+            return dayjs(t.vrijeme_pocetka).tz(vremenskaZona).format('YYYY-MM-DD') === dat
         }).length
     }
 
