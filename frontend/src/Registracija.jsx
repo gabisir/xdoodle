@@ -32,38 +32,51 @@ function Registracija() {
     const podaci = await res.json()
     if (!res.ok) return setGreska(podaci.greska)
 
-    setPoruka('Račun je napravljen')
+    setPoruka('Račun je napravljen.')
     setForma({ ...forma, lozinka: '' })
   }
 
   return (
-    <main className="moja-anketa-page">
-      <a className="back-link" href="/">Natrag na aplikaciju</a>
+    <main className="stranica">
       <h1>Registracija</h1>
-      <form className="anketa-form" onSubmit={posalji}>
-        <input name="ime" placeholder="Ime" value={forma.ime} onChange={promijeni} required />
-        <input name="prezime" placeholder="Prezime" value={forma.prezime} onChange={promijeni} required />
-        <input name="email" type="email" placeholder="Email" value={forma.email} onChange={promijeni} required />
+      <p className="meta">Napravi račun da možeš upravljati svojim anketama.</p>
 
-        <select name="vremenska_zona" value={forma.vremenska_zona} onChange={promijeni}>
+      <form className="kartica obrazac" onSubmit={posalji}>
+        <label htmlFor="reg-ime">Ime</label>
+        <input id="reg-ime" className="unos" name="ime" value={forma.ime} onChange={promijeni} required />
+
+        <label htmlFor="reg-prezime">Prezime</label>
+        <input id="reg-prezime" className="unos" name="prezime" value={forma.prezime} onChange={promijeni} required />
+
+        <label htmlFor="reg-email">Email</label>
+        <input id="reg-email" className="unos" name="email" type="email" value={forma.email} onChange={promijeni} required />
+
+        <label htmlFor="reg-zona">Vremenska zona</label>
+        <select id="reg-zona" className="unos" name="vremenska_zona" value={forma.vremenska_zona} onChange={promijeni}>
           {zone.map((z) => <option key={z} value={z}>{z}</option>)}
         </select>
 
+        <label htmlFor="reg-lozinka">Lozinka (min. 4 znakova)</label>
         <input
+          id="reg-lozinka"
+          className="unos"
           name="lozinka"
           type="password"
-          placeholder="Lozinka (min. 4 znakova)"
           minLength={4}
           value={forma.lozinka}
           onChange={promijeni}
           required
         />
 
-        <button className="anketa-submit" type="submit">Napravi račun</button>
+        {greska && <p className="poruka-greske" role="alert">{greska}</p>}
+        {poruka && <p className="poruka-uspjeha" role="status">{poruka}</p>}
+
+        <div className="obrazac-akcije">
+          <button className="gumb" type="submit">Napravi račun</button>
+        </div>
       </form>
-      {greska && <p style={{ color: 'crimson' }}>{greska}</p>}
-      {poruka && <p>{poruka}</p>}
     </main>
   )
 }
+
 export default Registracija

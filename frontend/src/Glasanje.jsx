@@ -1,27 +1,17 @@
 import { useEffect, useState } from 'react'
 import './App.css'
+import { formatirajTermin, inicijal } from './format.js'
 
-// id ankete iz URL-a, npr. /glasanje?id=1
-const anketaId = new URLSearchParams(window.location.search).get('id') || 1
-
-function formatirajTermin(termin) {
-  const pocetak = new Date(termin.vrijeme_pocetka)
-  const kraj = new Date(termin.vrijeme_kraja)
-  const datum = pocetak.toLocaleDateString('hr-HR', { weekday: 'short', day: 'numeric', month: 'numeric' })
-  const sat = (d) => d.toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' })
-  return `${datum} ${sat(pocetak)}-${sat(kraj)}`
-}
-
-function Glasanje() {
+function Glasanje({ anketaId }) {
   const [anketa, setAnketa] = useState(null)
   const [greska, setGreska] = useState('')
   const [ime, setIme] = useState('')
   const [odabraniTermini, setOdabraniTermini] = useState([])
   const [uredujeGlas, setUredujeGlas] = useState(true)
-  const [sudionikId, setSudionikId] = useState(null) // postavi se nakon prvog spremanja
+  const [sudionikId, setSudionikId] = useState(null) 
 
   async function ucitajAnketu() {
-    const res = await fetch(`/api/ankete/${anketaId}`)
+    const res = await fetch('/api/ankete/${anketaId}')
     const podaci = await res.json()
     if (!res.ok) return setGreska(podaci.greska)
     setAnketa(podaci)
@@ -29,14 +19,38 @@ function Glasanje() {
 
   useEffect(() => {
     ucitajAnketu()
-  }, [])
+  }, [anketaId])
 
-  if (greska) return <main className="anketa-page"><p>{greska}</p></main>
-  if (!anketa) return <main className="anketa-page"><p>Učitavanje...</p></main>
+  if (greska) {
+    return (
+      <main className="stranica">
+        <p className="poruka-greske" role="alert">{greska}</p>
+      </main>
+    )
+  }
+  if (!anketa) {
+    return (
+      <main className="stranica">
+        <p className="meta">Učitavanje...</p>
+      </main>
+    )
+  }
 
-  // Kvačica = prvi ponuđeni odgovor ("Može"), prazno = drugi ("Ne može")
   const odgovorDa = anketa.odgovori[0]?.anketa_odgovor_id
   const odgovorNe = anketa.odgovori[1]?.anketa_odgovor_id
+  const aktivna = anketa.status_id === 'ACTIVE'
+
+  function brojDa(terminId) {
+    return anketa.sudionici.filter((s) =>
+      s.glasovi.some((g) => g.termin_id === terminId && g.anketa_odgovor_id === odgovorDa),
+    ).length
+  }
+
+  const najvise = Math.max(0, ...anketa.termini.map((t) => brojDa(t.termin_id)))
+
+  function jeNajbolji(terminId) {
+    return najvise > 0 && brojDa(terminId) === najvise
+  }
 
   function promijeniTermin(id, oznacen) {
     setOdabraniTermini((trenutni) =>
@@ -46,7 +60,7 @@ function Glasanje() {
 
   async function spremiGlas(event) {
     event.preventDefault()
-    if (!ime.trim()) return
+    if (!ime.trim() || !aktivna) return
 
     const glasovi = anketa.termini
       .map((t) => ({
@@ -56,7 +70,7 @@ function Glasanje() {
       .filter((g) => g.anketa_odgovor_id)
 
     const res = await fetch(
-      sudionikId ? `/api/ankete/${anketaId}/glasovi/${sudionikId}` : `/api/ankete/${anketaId}/glasovi`,
+      sudionikId ? '/api/ankete/${anketaId}/glasovi/${sudionikId}' : '/api/ankete/${anketaId}/glasovi',
       {
         method: sudionikId ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -71,91 +85,123 @@ function Glasanje() {
     ucitajAnketu()
   }
 
-  // Svoj red ne prikazujemo dvaput (on je u "Tvoj odabir")
   const ostali = anketa.sudionici.filter((s) => s.sudionik_id !== sudionikId)
 
   return (
-    <main className="anketa-page">
-      <a className="back-link" href="/">Natrag na aplikaciju</a>
+    <main className="stranica siroka">
+      <section className="kartica">
+        <h1>{anketa.naslov}</h1>
+        {anketa.lokacija && <p className="meta">Lokacija: {anketa.lokacija}</p>}
+        {anketa.opis && <p>{anketa.opis}</p>}
+        {!aktivna && (
+          <p className="obavijest" style={{ marginTop: 12 }}>
+            Ova anketa više nije aktivna, glasanje je zatvoreno.
+          </p>
+        )}
+      </section>
 
-      <h1>{anketa.naslov}</h1>
-      <p>Lokacija: {anketa.lokacija}</p>
-      <p>{anketa.opis}</p>
-
-      <form className="anketa-form" onSubmit={spremiGlas}>
+      <form className="kartica obrazac" onSubmit={spremiGlas}>
         <label htmlFor="glasanje-ime">Tvoje ime</label>
         <input
           id="glasanje-ime"
+          className="unos"
           type="text"
+          placeholder="Kako se zoveš?"
           value={ime}
           onChange={(e) => setIme(e.target.value)}
           readOnly={!uredujeGlas}
           required
         />
 
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Sudionik</th>
-              {anketa.termini.map((termin) => (
-                <th key={termin.termin_id} scope="col">
-                  {formatirajTermin(termin)}
-                </th>
-              ))}
-            </tr>
-          </thead>
+        <p className="polje-oznaka">Označi termine u koje možeš</p>
 
-          <tbody>
-            {ostali.map((sudionik) => (
-              <tr key={sudionik.sudionik_id}>
-                <th scope="row">{sudionik.ime}</th>
+        <div className="tablica-omotac">
+          <table className="glasovi">
+            <thead>
+              <tr>
+                <th scope="col">Sudionik</th>
                 {anketa.termini.map((termin) => {
-                  const glas = sudionik.glasovi.find((g) => g.termin_id === termin.termin_id)
+                  const t = formatirajTermin(termin)
                   return (
-                    <td key={termin.termin_id}>
-                      {glas?.anketa_odgovor_id === odgovorDa ? (
-                        <span style={{ color: 'green' }} role="img" aria-label="Može">✓</span>
-                      ) : (
-                        <span style={{ color: 'red' }} role="img" aria-label="Ne može">✗</span>
-                      )}
-                    </td>
+                    <th
+                      key={termin.termin_id}
+                      scope="col"
+                      className={jeNajbolji(termin.termin_id) ? 'najbolji' : ''}
+                    >
+                      <span className="tz-dan">{t.dan}</span>
+                      <span className="tz-datum">{t.datum}</span>
+                      <span className="tz-vrijeme">{t.vrijeme}</span>
+                    </th>
                   )
                 })}
               </tr>
-            ))}
+            </thead>
 
-            <tr>
-              <th scope="row">Tvoj odabir</th>
-              {anketa.termini.map((termin) => (
-                <td key={termin.termin_id}>
-                  <input
-                    type="checkbox"
-                    aria-label={formatirajTermin(termin)}
-                    checked={odabraniTermini.includes(termin.termin_id)}
-                    onChange={(e) => promijeniTermin(termin.termin_id, e.target.checked)}
-                    disabled={!uredujeGlas}
-                  />
-                </td>
+            <tbody>
+              {ostali.map((sudionik) => (
+                <tr key={sudionik.sudionik_id}>
+                  <th scope="row">
+                    <span className="avatar">{inicijal(sudionik.ime)}</span>
+                    {sudionik.ime}
+                  </th>
+                  {anketa.termini.map((termin) => {
+                    const glas = sudionik.glasovi.find((g) => g.termin_id === termin.termin_id)
+                    return (
+                      <td key={termin.termin_id} className={jeNajbolji(termin.termin_id) ? 'najbolji' : ''}>
+                        {glas?.anketa_odgovor_id === odgovorDa ? (
+                          <span className="glas-da" role="img" aria-label="Može">✓</span>
+                        ) : (
+                          <span className="glas-ne" role="img" aria-label="Ne može">✗</span>
+                        )}
+                      </td>
+                    )
+                  })}
+                </tr>
               ))}
-            </tr>
-          </tbody>
-        </table>
 
-        {uredujeGlas ? (
-          <button className="anketa-submit" type="submit" disabled={!ime.trim()}>
-            Spremi glas
-          </button>
-        ) : (
-          <button
-            className="anketa-submit"
-            type="button"
-            onClick={() => setUredujeGlas(true)}
-          >
-            Uredi glas
-          </button>
-        )}
+              <tr className="red-moj">
+                <th scope="row">Tvoj odabir</th>
+                {anketa.termini.map((termin) => (
+                  <td key={termin.termin_id}>
+                    <input
+                      type="checkbox"
+                      aria-label={`${formatirajTermin(termin).datum} ${formatirajTermin(termin).vrijeme}`}
+                      checked={odabraniTermini.includes(termin.termin_id)}
+                      onChange={(e) => promijeniTermin(termin.termin_id, e.target.checked)}
+                      disabled={!uredujeGlas || !aktivna}
+                    />
+                  </td>
+                ))}
+              </tr>
+            </tbody>
 
-        <p role="status">{!uredujeGlas && 'Glas je spremljen.'}</p>
+            <tfoot>
+              <tr className="red-ukupno">
+                <th scope="row">Ukupno</th>
+                {anketa.termini.map((termin) => (
+                  <td key={termin.termin_id} className={jeNajbolji(termin.termin_id) ? 'najbolji' : ''}>
+                    {brojDa(termin.termin_id)}
+                  </td>
+                ))}
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <div className="obrazac-akcije">
+          {uredujeGlas ? (
+            <button className="gumb" type="submit" disabled={!ime.trim() || !aktivna}>
+              Spremi glas
+            </button>
+          ) : (
+            <button className="gumb gumb-sporedni" type="button" onClick={() => setUredujeGlas(true)}>
+              Uredi glas
+            </button>
+          )}
+          <span role="status" className={!uredujeGlas ? 'poruka-uspjeha' : ''}>
+            {!uredujeGlas && 'Glas je spremljen.'}
+          </span>
+        </div>
       </form>
     </main>
   )

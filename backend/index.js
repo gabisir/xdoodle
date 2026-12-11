@@ -61,13 +61,28 @@ async function spremiGlasove(sudionikId, glasovi) {
   }
 }
 
+async function jeAnketaAktivna(anketaId, res) {
+  const { rows } = await pool.query('select status_id from anketa where anketa_id = $1', [anketaId]);
+  if (!rows.length) {
+    res.status(404).json({ greska: 'Anketa ne postoji' });
+    return false;
+  }
+  if (rows[0].status_id !== 'ACTIVE') {
+    res.status(403).json({ greska: 'Anketa nije aktivna' });
+    return false;
+  }
+  return true;
+}
+
 app.post('/api/ankete/:id/glasovi', async (req, res) => {
+  if (!(await jeAnketaAktivna(req.params.id, res))) return;
   const { rows } = await pool.query('insert into sudionik (ime) values ($1) returning sudionik_id', [req.body.ime]);
   await spremiGlasove(rows[0].sudionik_id, req.body.glasovi);
   res.json({ sudionik_id: rows[0].sudionik_id });
 });
 
 app.put('/api/ankete/:id/glasovi/:sudionikId', async (req, res) => {
+  if (!(await jeAnketaAktivna(req.params.id, res))) return;
   const id = req.params.sudionikId;
   await pool.query('update sudionik set ime = $1 where sudionik_id = $2', [req.body.ime, id]);
   await pool.query('delete from glas where sudionik_id = $1', [id]);

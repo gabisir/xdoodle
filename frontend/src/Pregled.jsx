@@ -1,0 +1,179 @@
+import { useEffect, useState } from 'react'
+import './App.css'
+import { formatirajTermin, terminTekst, inicijal } from './format.js'
+
+function Pregled({ anketaId }) {
+  const [anketa, setAnketa] = useState(null)
+  const [greska, setGreska] = useState('')
+  const [kopirano, setKopirano] = useState(false)
+
+  const poveznica = '${window.location.origin}/ankete/${anketaId}'
+
+  async function ucitajAnketu() {
+    const res = await fetch('/api/ankete/${anketaId}')
+    const podaci = await res.json()
+    if (!res.ok) return setGreska(podaci.greska)
+    setAnketa(podaci)
+  }
+
+  useEffect(() => {
+    ucitajAnketu()
+  }, [anketaId])
+
+  async function kopiraj() {
+    try {
+      await navigator.clipboard.writeText(poveznica)
+      setKopirano(true)
+      setTimeout(() => setKopirano(false), 2000)
+    } catch {
+    }
+  }
+
+  if (greska) {
+    return (
+      <main className="stranica">
+        <p className="poruka-greske" role="alert">{greska}</p>
+      </main>
+    )
+  }
+  if (!anketa) {
+    return (
+      <main className="stranica">
+        <p className="meta">Učitavanje...</p>
+      </main>
+    )
+  }
+
+  const odgovorDa = anketa.odgovori[0]?.anketa_odgovor_id
+  const aktivna = anketa.status_id === 'ACTIVE'
+  const ukupno = anketa.sudionici.length
+
+  function moze(sudionik, terminId) {
+    return sudionik.glasovi.some((g) => g.termin_id === terminId && g.anketa_odgovor_id === odgovorDa)
+  }
+
+  const rezultati = anketa.termini.map((termin) => {
+    const imena = anketa.sudionici.filter((s) => moze(s, termin.termin_id)).map((s) => s.ime)
+    return { termin, imena, broj: imena.length }
+  })
+  const najvise = Math.max(0, ...rezultati.map((r) => r.broj))
+
+  return (
+    <main className="stranica siroka">
+      <section className="kartica">
+        <h1>{anketa.naslov}</h1>
+        <p>
+          <span className={aktivna ? 'znacka znacka-uspjeh' : 'znacka znacka-neaktivna'}>
+            {aktivna ? 'Aktivna' : anketa.status_id}
+          </span>
+        </p>
+        {anketa.lokacija && <p className="meta">Lokacija: {anketa.lokacija}</p>}
+        {anketa.opis && <p>{anketa.opis}</p>}
+      </section>
+
+      <section className="kartica">
+        <h2>Podijeli anketu</h2>
+        <p className="meta">Pošalji ovu poveznicu sudionicima da mogu glasati.</p>
+        <div className="red-forma">
+          <input
+            className="unos"
+            type="text"
+            readOnly
+            value={poveznica}
+            aria-label="Poveznica ankete"
+            onFocus={(e) => e.target.select()}
+          />
+          <button type="button" className="gumb" onClick={kopiraj}>
+            {kopirano ? 'Kopirano!' : 'Kopiraj poveznicu'}
+          </button>
+          <a className="gumb gumb-sporedni" href={'/ankete/${anketaId}'}>
+            Otvori glasanje
+          </a>
+        </div>
+      </section>
+
+      <section className="kartica">
+        <h2>Rezultati ({ukupno} {ukupno === 1 ? 'sudionik' : 'sudionika'})</h2>
+
+        {ukupno === 0 ? (
+          <p className="postavka-prazna">Još nitko nije glasao.</p>
+        ) : (
+          rezultati.map(({ termin, imena, broj }) => {
+            const najbolji = najvise > 0 && broj === najvise
+            return (
+              <div className={najbolji ? 'rezultat najbolji' : 'rezultat'} key={termin.termin_id}>
+                <div className="rezultat-glava">
+                  <span className="rezultat-termin">{terminTekst(termin)}</span>
+                  <span>
+                    {najbolji && <span className="znacka znacka-uspjeh">Najbolji termin</span>}{' '}
+                    <strong>{broj}/{ukupno}</strong>
+                  </span>
+                </div>
+                <div className="traka" aria-hidden="true">
+                  <div className="traka-popuna" style={{ width: '${(broj / ukupno) * 100}%' }} />
+                </div>
+                <div className="rezultat-imena">
+                  {imena.length > 0 ? `Mogu: ${imena.join(', ')}` : 'Nitko ne može'}
+                </div>
+              </div>
+            )
+          })
+        )}
+      </section>
+
+      <section className="kartica">
+        <h2>Odgovori sudionika</h2>
+        {ukupno === 0 ? (
+          <p className="postavka-prazna">Odgovori će se pojaviti čim netko glasa.</p>
+        ) : (
+          <div className="tablica-omotac">
+            <table className="glasovi">
+              <thead>
+                <tr>
+                  <th scope="col">Sudionik</th>
+                  {anketa.termini.map((termin) => {
+                    const t = formatirajTermin(termin)
+                    return (
+                      <th key={termin.termin_id} scope="col">
+                        <span className="tz-dan">{t.dan}</span>
+                        <span className="tz-datum">{t.datum}</span>
+                        <span className="tz-vrijeme">{t.vrijeme}</span>
+                      </th>
+                    )
+                  })}
+                </tr>
+              </thead>
+              <tbody>
+                {anketa.sudionici.map((sudionik) => (
+                  <tr key={sudionik.sudionik_id}>
+                    <th scope="row">
+                      <span className="avatar">{inicijal(sudionik.ime)}</span>
+                      {sudionik.ime}
+                    </th>
+                    {anketa.termini.map((termin) => (
+                      <td key={termin.termin_id}>
+                        {moze(sudionik, termin.termin_id) ? (
+                          <span className="glas-da" role="img" aria-label="Može">✓</span>
+                        ) : (
+                          <span className="glas-ne" role="img" aria-label="Ne može">✗</span>
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <div className="obrazac-akcije">
+          <button type="button" className="gumb gumb-sporedni gumb-mali" onClick={ucitajAnketu}>
+            Osvježi rezultate
+          </button>
+        </div>
+      </section>
+    </main>
+  )
+}
+
+export default Pregled
