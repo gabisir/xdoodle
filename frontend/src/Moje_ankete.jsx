@@ -1,34 +1,54 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import './App.css'
+import { dohvatiKorisnika, dohvatiToken, odjava } from './auth.js'
+import { api } from './api.js'
 
 function Moje_ankete() {
-  const [email, setEmail] = useState('') 
+  const korisnik = dohvatiKorisnika()
   const [ankete, setAnkete] = useState(null)
+  const [greska, setGreska] = useState('')
 
-  async function ucitaj(event) {
-    event.preventDefault()
-    const res = await fetch('/api/korisnici/${encodeURIComponent(email)}/ankete')
-    const podaci = await res.json()
-    setAnkete(Array.isArray(podaci) ? podaci : [])
+  useEffect(() => {
+    if (!korisnik) return
+
+    async function ucitaj() {
+      const { ok, status, podaci } = await api('/api/moje-ankete', {
+        headers: { Authorization: 'Bearer ' + dohvatiToken() },
+      })
+
+      if (status === 401) {
+        odjava()
+        window.location.href = '/prijava'
+        return
+      }
+
+      if (!ok) return setGreska(podaci.greska)
+      setAnkete(podaci)
+    }
+
+    ucitaj()
+  }, [])
+
+  if (!korisnik) {
+    return (
+      <main className="stranica">
+        <h1>Moje ankete</h1>
+        <p className="obavijest">Za pregled svojih anketa moraš biti prijavljen.</p>
+        <div className="obrazac-akcije">
+          <a className="gumb" href="/prijava">Prijava</a>
+          <a className="gumb gumb-sporedni" href="/registracija">Registracija</a>
+        </div>
+      </main>
+    )
   }
 
   return (
     <main className="stranica">
       <h1>Moje ankete</h1>
-      <p className="meta">Upiši svoj email da vidiš ankete koje si napravio.</p>
+      <p className="meta">Ankete koje je kreirao {korisnik.ime} {korisnik.prezime}.</p>
 
-      <form className="red-forma" onSubmit={ucitaj}>
-        <input
-          className="unos"
-          type="email"
-          placeholder="Tvoj email"
-          aria-label="Tvoj email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-        <button className="gumb" type="submit">Prikaži</button>
-      </form>
+      {greska && <p className="poruka-greske" role="alert">{greska}</p>}
+      {!ankete && !greska && <p className="meta">Učitavanje...</p>}
 
       {ankete && ankete.length === 0 && (
         <p className="obavijest" style={{ marginTop: 20 }}>Nemaš nijednu anketu.</p>
@@ -40,14 +60,14 @@ function Moje_ankete() {
             <div>
               <h2>{a.naslov}</h2>
               <p>
-                {a.lokacija && '${a.lokacija} · '}broj glasova: {a.broj_glasova}
+                {a.lokacija && a.lokacija + ' · '}broj glasova: {a.broj_glasova}
               </p>
             </div>
             <div className="anketa-stavka-gumbi">
-              <a className="gumb gumb-mali" href={'/pregled?id=${a.anketa_id}'}>
+              <a className="gumb gumb-mali" href={'/pregled?id=' + a.anketa_id}>
                 Pregled
               </a>
-              <a className="gumb gumb-sporedni gumb-mali" href={'/ankete/${a.anketa_id}'}>
+              <a className="gumb gumb-sporedni gumb-mali" href={'/ankete/' + a.anketa_id}>
                 Glasanje
               </a>
             </div>

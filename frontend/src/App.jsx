@@ -1,4 +1,3 @@
-import { ConfigProvider } from 'antd'
 import './App.css'
 import Zaglavlje from './Zaglavlje.jsx'
 import Pocetna from './Pocetna.jsx'
@@ -7,6 +6,7 @@ import Glasanje from './Glasanje.jsx'
 import Pregled from './Pregled.jsx'
 import Moje_ankete from './Moje_ankete.jsx'
 import Registracija from './Registracija.jsx'
+import Prijava from './Prijava.jsx'
 
 function odaberiStranicu() {
   const putanja = window.location.pathname
@@ -20,16 +20,17 @@ function odaberiStranicu() {
   if (putanja === '/pregled') return <Pregled anketaId={parametri.get('id') || 1} />
   if (putanja === '/moje_ankete') return <Moje_ankete />
   if (putanja === '/registracija') return <Registracija />
+  if (putanja === '/prijava') return <Prijava />
 
   return <Pocetna />
 }
 
 function App() {
   return (
-    <ConfigProvider theme={{ token: { colorPrimary: '#1a62f0', borderRadius: 8 } }}>
+    <>
       <Zaglavlje />
       {odaberiStranicu()}
-    </ConfigProvider>
+    </>
   )
 }
 

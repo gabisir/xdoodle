@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import './App.css'
+import { api } from './api.js'
 import { formatirajTermin, terminTekst, inicijal } from './format.js'
 
 function Pregled({ anketaId }) {
@@ -7,12 +8,11 @@ function Pregled({ anketaId }) {
   const [greska, setGreska] = useState('')
   const [kopirano, setKopirano] = useState(false)
 
-  const poveznica = '${window.location.origin}/ankete/${anketaId}'
+  const poveznica = window.location.origin + '/ankete/' + anketaId
 
   async function ucitajAnketu() {
-    const res = await fetch('/api/ankete/${anketaId}')
-    const podaci = await res.json()
-    if (!res.ok) return setGreska(podaci.greska)
+    const { ok, podaci } = await api('/api/ankete/' + anketaId)
+    if (!ok) return setGreska(podaci.greska)
     setAnketa(podaci)
   }
 
@@ -86,7 +86,7 @@ function Pregled({ anketaId }) {
           <button type="button" className="gumb" onClick={kopiraj}>
             {kopirano ? 'Kopirano!' : 'Kopiraj poveznicu'}
           </button>
-          <a className="gumb gumb-sporedni" href={'/ankete/${anketaId}'}>
+          <a className="gumb gumb-sporedni" href={'/ankete/' + anketaId}>
             Otvori glasanje
           </a>
         </div>
@@ -110,10 +110,10 @@ function Pregled({ anketaId }) {
                   </span>
                 </div>
                 <div className="traka" aria-hidden="true">
-                  <div className="traka-popuna" style={{ width: '${(broj / ukupno) * 100}%' }} />
+                  <div className="traka-popuna" style={{ width: (broj / ukupno) * 100 + '%' }} />
                 </div>
                 <div className="rezultat-imena">
-                  {imena.length > 0 ? `Mogu: ${imena.join(', ')}` : 'Nitko ne može'}
+                  {imena.length > 0 ? 'Mogu: ' + imena.join(', ') : 'Nitko ne može'}
                 </div>
               </div>
             )

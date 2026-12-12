@@ -1,6 +1,9 @@
 import './App.css'
+import { dohvatiKorisnika } from './auth.js'
 
 function Pocetna() {
+  const korisnik = dohvatiKorisnika()
+
   return (
     <>
       <section className="hero">
@@ -13,9 +16,15 @@ function Pocetna() {
           <a className="gumb" href="/anketa">
             Kreiraj anketu
           </a>
-          <a className="gumb gumb-sporedni" href="/moje_ankete">
-            Moje ankete
-          </a>
+          {korisnik ? (
+            <a className="gumb gumb-sporedni" href="/moje_ankete">
+              Moje ankete
+            </a>
+          ) : (
+            <a className="gumb gumb-sporedni" href="/prijava">
+              Prijava
+            </a>
+          )}
         </div>
       </section>
 
@@ -28,7 +37,7 @@ function Pocetna() {
         <div className="korak">
           <span className="korak-broj">2</span>
           <h2>Podijeli poveznicu</h2>
-          <p>Pošalji poveznicu ankete svima koje želiš pozvati. Glasanje traje vrlo kratko.</p>
+          <p>Pošalji poveznicu ankete svima koje želiš pozvati. Glasanje traje svega nekoliko klikova.</p>
         </div>
         <div className="korak">
           <span className="korak-broj">3</span>

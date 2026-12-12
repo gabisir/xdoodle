@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import './App.css'
+import { api } from './api.js'
 
 const zone = Intl.supportedValuesOf('timeZone')
 const zadanaZona = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -24,13 +25,12 @@ function Registracija() {
     setGreska('')
     setPoruka('')
 
-    const res = await fetch('/api/korisnici', {
+    const { ok, podaci } = await api('/api/korisnici', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(forma),
     })
-    const podaci = await res.json()
-    if (!res.ok) return setGreska(podaci.greska)
+    if (!ok) return setGreska(podaci.greska)
 
     setPoruka('Račun je napravljen.')
     setForma({ ...forma, lozinka: '' })
@@ -69,7 +69,11 @@ function Registracija() {
         />
 
         {greska && <p className="poruka-greske" role="alert">{greska}</p>}
-        {poruka && <p className="poruka-uspjeha" role="status">{poruka}</p>}
+        {poruka && (
+          <p className="poruka-uspjeha" role="status">
+            {poruka} <a href="/prijava">Prijavi se</a>
+          </p>
+        )}
 
         <div className="obrazac-akcije">
           <button className="gumb" type="submit">Napravi račun</button>

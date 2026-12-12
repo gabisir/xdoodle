@@ -6,13 +6,13 @@ export function formatirajTermin(termin) {
   return {
     dan: pocetak.toLocaleDateString('hr-HR', { weekday: 'short' }),
     datum: pocetak.toLocaleDateString('hr-HR', { day: 'numeric', month: 'short' }),
-    vrijeme: '${sat(pocetak)} - ${sat(kraj)}',
+    vrijeme: sat(pocetak) + ' - ' + sat(kraj),
   }
 }
 
 export function terminTekst(termin) {
   const t = formatirajTermin(termin)
-  return '${t.dan} ${t.datum}, ${t.vrijeme}'
+  return t.dan + ' ' + t.datum + ', ' + t.vrijeme
 }
 
 export function inicijal(ime) {
