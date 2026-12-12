@@ -196,11 +196,13 @@ function Glasanje({ anketaId }) {
             <button className="gumb" type="submit" disabled={!ime.trim() || !aktivna}>
               Spremi glas
             </button>
-          ) : (
-            <button className="gumb gumb-sporedni" type="button" onClick={() => setUredujeGlas(true)}>
+          ): null}
+
+          {!uredujeGlas ? (<button className="gumb gumb-sporedni" type="button" onClick={() => setUredujeGlas(true)}>
               Uredi glas
             </button>
-          )}
+            ):null}
+          
           <span role="status" className={!uredujeGlas ? 'poruka-uspjeha' : ''}>
             {!uredujeGlas && 'Glas je spremljen.'}
           </span>
