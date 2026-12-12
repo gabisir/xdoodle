@@ -1,27 +1,28 @@
 import './App.css'
 import Kalendar from './Kalendar.jsx'
-
-import { TimePicker } from 'antd'
-import dayjs from 'dayjs'
+import VrijemeOdabir from './VrijemeOdabir.jsx'
+import { dohvatiKorisnika, dohvatiToken, odjava } from './auth.js'
+import { api } from './api.js'
 
 import { useState } from 'react'
 
 function Anketa() {
-  const [email, setEmail] = useState('')
+  const korisnik = dohvatiKorisnika()
+
   const [naslov, setNaslov] = useState('')
   const [lokacija, setLokacija] = useState('')
   const [opis, setOpis] = useState('')
   const [datum, setDatum] = useState('')
-  const [od, setOd] = useState('')
-  const [doVremena, setDoVremena] = useState('')
+  const [od, setOd] = useState('10:00')
+  const [doVremena, setDoVremena] = useState('11:00')
   const [termini, setTermini] = useState([])
   const [greska, setGreska] = useState('')
   const [formatVremena, setFormatVremena] = useState('24h')
 
   function dodajTermin() {
     setGreska('')
-    if (!datum || !od || !doVremena) {
-      setGreska('Odaberi datum u kalendaru i vrijeme početka i kraja.')
+    if (!datum) {
+      setGreska('Odaberi datum u kalendaru.')
       return
     }
     if (doVremena <= od) {
@@ -31,8 +32,8 @@ function Anketa() {
     setTermini([
       ...termini,
       {
-        vrijeme_pocetka: new Date('${datum}T${od}').toISOString(),
-        vrijeme_kraja: new Date('${datum}T${doVremena}').toISOString(),
+        vrijeme_pocetka: new Date(datum + 'T' + od).toISOString(),
+        vrijeme_kraja: new Date(datum + 'T' + doVremena).toISOString(),
       },
     ])
   }
@@ -50,15 +51,24 @@ function Anketa() {
       return
     }
 
-    const res = await fetch('/api/ankete', {
+    const { ok, status, podaci } = await api('/api/ankete', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email_organizatora: email, naslov, lokacija, opis, termini }),
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + dohvatiToken(),
+      },
+      body: JSON.stringify({ naslov, lokacija, opis, termini }),
     })
-    const podaci = await res.json()
-    if (!res.ok) return setGreska(podaci.greska)
 
-    window.location.href = '/pregled?id=${podaci.anketa_id}'
+    if (status === 401) {
+      odjava()
+      window.location.href = '/prijava'
+      return
+    }
+
+    if (!ok) return setGreska(podaci.greska)
+
+    window.location.href = '/pregled?id=' + podaci.anketa_id
   }
 
   function prikaziVrijeme(vrijeme) {
@@ -70,6 +80,19 @@ function Anketa() {
     })
   }
 
+  if (!korisnik) {
+    return (
+      <main className="stranica">
+        <h1>Kreiraj anketu</h1>
+        <p className="obavijest">Za kreiranje ankete moraš biti prijavljen.</p>
+        <div className="obrazac-akcije">
+          <a className="gumb" href="/prijava">Prijava</a>
+          <a className="gumb gumb-sporedni" href="/registracija">Registracija</a>
+        </div>
+      </main>
+    )
+  }
+
   return (
     <main className="stranica">
       <h1>Kreiraj anketu</h1>
@@ -79,16 +102,9 @@ function Anketa() {
         <section className="kartica">
           <h2>Osnovni podaci</h2>
 
-          <label htmlFor="anketa-email">Tvoj email (organizator)</label>
-          <input
-            id="anketa-email"
-            className="unos"
-            type="email"
-            placeholder="ime@primjer.hr"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
+          <p className="meta">
+            Organizator: {korisnik.ime} {korisnik.prezime} ({korisnik.email})
+          </p>
 
           <label htmlFor="anketa-question">Naziv</label>
           <input
@@ -126,18 +142,14 @@ function Anketa() {
 
           <Kalendar
             odabraniDatum={datum}
-            onOdabirDatuma={(noviDatum) => {
-              setDatum(noviDatum)
-              if (!od) setOd('10:00')
-              if (!doVremena) setDoVremena('11:00')
-            }}
+            onOdabirDatuma={(noviDatum) => setDatum(noviDatum)}
             termini={termini}
           />
 
           <p className="meta">
             {datum
-              ? `Odabrani datum: ${datum.split('-').reverse().join('.')}`
-              : 'Odaberi datum u kalendaru, zatim unesi vrijeme termina.'}
+              ? 'Odabrani datum: ' + datum.split('-').reverse().join('.')
+              : 'Odaberi datum u kalendaru, zatim odaberi vrijeme termina.'}
           </p>
 
           <label htmlFor="format-vremena">Format vremena</label>
@@ -153,21 +165,19 @@ function Anketa() {
 
           <div className="vremena-red">
             <span>Od:</span>
-            <TimePicker
-              value={od ? dayjs('2000-01-01T${od}') : null}
-              onChange={(vrijeme) => setOd(vrijeme ? vrijeme.format('HH:mm') : '')}
-              format={formatVremena === '12h' ? 'hh:mm A' : 'HH:mm'}
-              use12Hours={formatVremena === '12h'}
-              needConfirm={false}
+            <VrijemeOdabir
+              oznaka="Početak"
+              vrijednost={od}
+              onPromjena={setOd}
+              format12={formatVremena === '12h'}
             />
 
             <span>Do:</span>
-            <TimePicker
-              value={doVremena ? dayjs('2000-01-01T${doVremena}') : null}
-              onChange={(vrijeme) => setDoVremena(vrijeme ? vrijeme.format('HH:mm') : '')}
-              format={formatVremena === '12h' ? 'hh:mm A' : 'HH:mm'}
-              use12Hours={formatVremena === '12h'}
-              needConfirm={false}
+            <VrijemeOdabir
+              oznaka="Kraj"
+              vrijednost={doVremena}
+              onPromjena={setDoVremena}
+              format12={formatVremena === '12h'}
             />
 
             <button type="button" className="gumb gumb-sporedni" onClick={dodajTermin}>

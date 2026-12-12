@@ -540,3 +540,36 @@ textarea.unos {
     padding: 16px;
   }
 }
+
+.vrijeme-odabir {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vrijeme-odabir select {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+  padding: 8px 10px;
+}
+
+.vrijeme-odabir select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.nav-gumb {
+  background: none;
+  border: 0;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.korisnik-ime {
+  color: var(--muted);
+  padding: 0 4px;
+}

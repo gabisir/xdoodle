@@ -1,19 +1,20 @@
 import { useEffect, useState } from 'react'
 import './App.css'
+import { api } from './api.js'
 import { formatirajTermin, inicijal } from './format.js'
 
 function Glasanje({ anketaId }) {
   const [anketa, setAnketa] = useState(null)
   const [greska, setGreska] = useState('')
+  const [greskaGlasanja, setGreskaGlasanja] = useState('')
   const [ime, setIme] = useState('')
   const [odabraniTermini, setOdabraniTermini] = useState([])
   const [uredujeGlas, setUredujeGlas] = useState(true)
-  const [sudionikId, setSudionikId] = useState(null) 
+  const [sudionikId, setSudionikId] = useState(null)
 
   async function ucitajAnketu() {
-    const res = await fetch('/api/ankete/${anketaId}')
-    const podaci = await res.json()
-    if (!res.ok) return setGreska(podaci.greska)
+    const { ok, podaci } = await api('/api/ankete/' + anketaId)
+    if (!ok) return setGreska(podaci.greska)
     setAnketa(podaci)
   }
 
@@ -61,6 +62,7 @@ function Glasanje({ anketaId }) {
   async function spremiGlas(event) {
     event.preventDefault()
     if (!ime.trim() || !aktivna) return
+    setGreskaGlasanja('')
 
     const glasovi = anketa.termini
       .map((t) => ({
@@ -69,16 +71,15 @@ function Glasanje({ anketaId }) {
       }))
       .filter((g) => g.anketa_odgovor_id)
 
-    const res = await fetch(
-      sudionikId ? '/api/ankete/${anketaId}/glasovi/${sudionikId}' : '/api/ankete/${anketaId}/glasovi',
+    const { ok, podaci } = await api(
+      sudionikId ? '/api/ankete/' + anketaId + '/glasovi/' + sudionikId : '/api/ankete/' + anketaId + '/glasovi',
       {
         method: sudionikId ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ime, glasovi }),
       },
     )
-    const podaci = await res.json()
-    if (!res.ok) return setGreska(podaci.greska)
+    if (!ok) return setGreskaGlasanja(podaci.greska)
 
     if (!sudionikId) setSudionikId(podaci.sudionik_id)
     setUredujeGlas(false)
@@ -165,7 +166,7 @@ function Glasanje({ anketaId }) {
                   <td key={termin.termin_id}>
                     <input
                       type="checkbox"
-                      aria-label={`${formatirajTermin(termin).datum} ${formatirajTermin(termin).vrijeme}`}
+                      aria-label={formatirajTermin(termin).datum + ' ' + formatirajTermin(termin).vrijeme}
                       checked={odabraniTermini.includes(termin.termin_id)}
                       onChange={(e) => promijeniTermin(termin.termin_id, e.target.checked)}
                       disabled={!uredujeGlas || !aktivna}
@@ -187,6 +188,8 @@ function Glasanje({ anketaId }) {
             </tfoot>
           </table>
         </div>
+
+        {greskaGlasanja && <p className="poruka-greske" role="alert">{greskaGlasanja}</p>}
 
         <div className="obrazac-akcije">
           {uredujeGlas ? (
