@@ -4,7 +4,13 @@ import VrijemeOdabir from './VrijemeOdabir.jsx'
 import { dohvatiKorisnika, dohvatiToken, odjava } from './auth.js'
 import { api } from './api.js'
 
+import dayjs from 'dayjs'
+import utc from 'dayjs/plugin/utc'
+import timezone from 'dayjs/plugin/timezone'
 import { useState } from 'react'
+
+dayjs.extend(utc)
+dayjs.extend(timezone)
 
 function Anketa() {
   const korisnik = dohvatiKorisnika()
@@ -18,6 +24,14 @@ function Anketa() {
   const [termini, setTermini] = useState([])
   const [greska, setGreska] = useState('')
   const [formatVremena, setFormatVremena] = useState('24h')
+  const [vremenskaZona, setVremenskaZona] = useState(() => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone
+    } catch {
+      return 'Europe/Zagreb'
+    }
+  })
+  const vremenskeZone = Intl.supportedValuesOf('timeZone')
 
   function dodajTermin() {
     setGreska('')
@@ -25,15 +39,19 @@ function Anketa() {
       setGreska('Odaberi datum u kalendaru.')
       return
     }
-    if (doVremena <= od) {
+
+    const pocetak = dayjs.tz(datum + 'T' + od, vremenskaZona)
+    const kraj = dayjs.tz(datum + 'T' + doVremena, vremenskaZona)
+
+    if (!kraj.isAfter(pocetak)) {
       setGreska('Kraj termina mora biti nakon početka.')
       return
     }
     setTermini([
       ...termini,
       {
-        vrijeme_pocetka: new Date(datum + 'T' + od).toISOString(),
-        vrijeme_kraja: new Date(datum + 'T' + doVremena).toISOString(),
+        vrijeme_pocetka: pocetak.toISOString(),
+        vrijeme_kraja: kraj.toISOString(),
       },
     ])
   }
@@ -76,7 +94,8 @@ function Anketa() {
       formatVremena === '12h' ? 'en-US' : 'hr-HR', {
       hour: '2-digit',
       minute: '2-digit',
-      hourCycle: formatVremena === '12h' ? 'h12' : 'h23'
+      hourCycle: formatVremena === '12h' ? 'h12' : 'h23',
+      timeZone: vremenskaZona
     })
   }
 
@@ -144,6 +163,7 @@ function Anketa() {
             odabraniDatum={datum}
             onOdabirDatuma={(noviDatum) => setDatum(noviDatum)}
             termini={termini}
+            vremenskaZona={vremenskaZona}
           />
 
           <p className="meta">
@@ -151,6 +171,20 @@ function Anketa() {
               ? 'Odabrani datum: ' + datum.split('-').reverse().join('.')
               : 'Odaberi datum u kalendaru, zatim odaberi vrijeme termina.'}
           </p>
+
+          <label htmlFor="vremenska-zona">Vremenska zona</label>
+          <select
+            id="vremenska-zona"
+            className="unos"
+            value={vremenskaZona}
+            onChange={(z) => setVremenskaZona(z.target.value)}
+          >
+            {[...new Set([vremenskaZona, ...vremenskeZone])].map((zona) => (
+              <option key={zona} value={zona}>
+                {zona}
+              </option>
+            ))}
+          </select>
 
           <label htmlFor="format-vremena">Format vremena</label>
           <select
@@ -192,7 +226,7 @@ function Anketa() {
               {termini.map((t, i) => (
                 <li className="termin-stavka" key={i}>
                   <span>
-                    {new Date(t.vrijeme_pocetka).toLocaleDateString('hr-HR')}{' '}
+                    {new Date(t.vrijeme_pocetka).toLocaleDateString('hr-HR', { timeZone: vremenskaZona })}{' '}
                     {prikaziVrijeme(t.vrijeme_pocetka)}{' - '}{prikaziVrijeme(t.vrijeme_kraja)}
                   </span>
                   <button type="button" className="gumb-tekst" onClick={() => ukloniTermin(i)}>
