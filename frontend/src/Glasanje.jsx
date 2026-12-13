@@ -1,21 +1,38 @@
 import { useEffect, useState } from 'react'
 import './App.css'
 import { api } from './api.js'
-import { formatirajTermin, inicijal } from './format.js'
+import { dohvatiKorisnika } from './auth.js'
+import { formatirajTermin, inicijal, rokTekst, zaglavljaPrijave } from './format.js'
 
 function Glasanje({ anketaId }) {
+  const korisnik = dohvatiKorisnika()
   const [anketa, setAnketa] = useState(null)
   const [greska, setGreska] = useState('')
   const [greskaGlasanja, setGreskaGlasanja] = useState('')
   const [ime, setIme] = useState('')
-  const [odabraniTermini, setOdabraniTermini] = useState([])
+  const [odabir, setOdabir] = useState({})
   const [uredujeGlas, setUredujeGlas] = useState(true)
   const [sudionikId, setSudionikId] = useState(null)
 
   async function ucitajAnketu() {
-    const { ok, podaci } = await api('/api/ankete/' + anketaId)
+    const { ok, podaci } = await api('/api/ankete/' + anketaId, { headers: zaglavljaPrijave() })
     if (!ok) return setGreska(podaci.greska)
     setAnketa(podaci)
+
+    if (podaci.moj_glas) {
+      const [da, , ako] = podaci.odgovori.map((o) => o.anketa_odgovor_id)
+      const spremljeno = {}
+      for (const g of podaci.moj_glas.glasovi) {
+        if (g.anketa_odgovor_id === da) spremljeno[g.termin_id] = 'da'
+        if (ako && g.anketa_odgovor_id === ako) spremljeno[g.termin_id] = 'ako'
+      }
+      setSudionikId(podaci.moj_glas.sudionik_id)
+      setOdabir(spremljeno)
+      setUredujeGlas(false)
+    }
+    if (podaci.postavke?.obavezna_prijava && korisnik) {
+      setIme(korisnik.ime + ' ' + korisnik.prezime)
+    }
   }
 
   useEffect(() => {
@@ -39,7 +56,13 @@ function Glasanje({ anketaId }) {
 
   const odgovorDa = anketa.odgovori[0]?.anketa_odgovor_id
   const odgovorNe = anketa.odgovori[1]?.anketa_odgovor_id
+  const odgovorAko = anketa.odgovori[2]?.anketa_odgovor_id
   const aktivna = anketa.status_id === 'ACTIVE'
+  const rok = anketa.postavke?.rok
+  const rokIstekao = rok && new Date(rok) <= new Date()
+  const skriveni = anketa.glasovi_skriveni
+  const trebaPrijava = !!anketa.postavke?.obavezna_prijava
+  const nedostajePrijava = trebaPrijava && !korisnik
 
   function brojDa(terminId) {
     return anketa.sudionici.filter((s) =>
@@ -53,21 +76,44 @@ function Glasanje({ anketaId }) {
     return najvise > 0 && brojDa(terminId) === najvise
   }
 
-  function promijeniTermin(id, oznacen) {
-    setOdabraniTermini((trenutni) =>
-      oznacen ? [...trenutni, id] : trenutni.filter((terminId) => terminId !== id),
-    )
+  function brojAko(terminId) {
+    if (!odgovorAko) return 0
+    return anketa.sudionici.filter((s) =>
+      s.glasovi.some((g) => g.termin_id === terminId && g.anketa_odgovor_id === odgovorAko),
+    ).length
   }
+
+  // Ne -> Može -> Ako mora (ako je uključeno) -> Ne
+  function promijeniTermin(id) {
+    setOdabir((trenutni) => {
+      const sada = trenutni[id]
+      let sljedece = 'da'
+      if (sada === 'da') sljedece = odgovorAko ? 'ako' : undefined
+      if (sada === 'ako') sljedece = undefined
+      return { ...trenutni, [id]: sljedece }
+    })
+  }
+
+  function oznakaGlasa(anketaOdgovorId) {
+    if (anketaOdgovorId === odgovorDa) return <span className="glas-da" role="img" aria-label="Može">✓</span>
+    if (odgovorAko && anketaOdgovorId === odgovorAko) {
+      return <span className="glas-ako" role="img" aria-label="Ako mora">~</span>
+    }
+    return <span className="glas-ne" role="img" aria-label="Ne može">✗</span>
+  }
+
+  const naziviOdabira = { da: 'Može', ako: 'Ako mora' }
 
   async function spremiGlas(event) {
     event.preventDefault()
-    if (!ime.trim() || !aktivna) return
+    if (!ime.trim() || !aktivna || nedostajePrijava) return
     setGreskaGlasanja('')
 
     const glasovi = anketa.termini
       .map((t) => ({
         termin_id: t.termin_id,
-        anketa_odgovor_id: odabraniTermini.includes(t.termin_id) ? odgovorDa : odgovorNe,
+        anketa_odgovor_id:
+          odabir[t.termin_id] === 'da' ? odgovorDa : odabir[t.termin_id] === 'ako' ? odgovorAko : odgovorNe,
       }))
       .filter((g) => g.anketa_odgovor_id)
 
@@ -75,7 +121,7 @@ function Glasanje({ anketaId }) {
       sudionikId ? '/api/ankete/' + anketaId + '/glasovi/' + sudionikId : '/api/ankete/' + anketaId + '/glasovi',
       {
         method: sudionikId ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...zaglavljaPrijave() },
         body: JSON.stringify({ ime, glasovi }),
       },
     )
@@ -94,9 +140,25 @@ function Glasanje({ anketaId }) {
         <h1>{anketa.naslov}</h1>
         {anketa.lokacija && <p className="meta">Lokacija: {anketa.lokacija}</p>}
         {anketa.opis && <p>{anketa.opis}</p>}
+        {rok && aktivna && <p className="meta">Glasanje traje do: {rokTekst(rok)}</p>}
         {!aktivna && (
           <p className="obavijest" style={{ marginTop: 12 }}>
-            Ova anketa više nije aktivna, glasanje je zatvoreno.
+            {rokIstekao
+              ? 'Rok za glasanje je istekao (' + rokTekst(rok) + '), glasanje je zatvoreno.'
+              : 'Ova anketa više nije aktivna, glasanje je zatvoreno.'}
+          </p>
+        )}
+        {nedostajePrijava && aktivna && (
+          <p className="obavijest" style={{ marginTop: 12 }}>
+            Za glasanje u ovoj anketi moraš biti prijavljen.{' '}
+            <a href={'/prijava?povratak=' + encodeURIComponent(window.location.pathname)}>Prijavi se</a>
+            {' ili '}
+            <a href="/registracija">napravi račun</a>.
+          </p>
+        )}
+        {skriveni && (
+          <p className="obavijest" style={{ marginTop: 12 }}>
+            Organizator je sakrio glasove ostalih sudionika. Vidiš samo svoj odabir.
           </p>
         )}
       </section>
@@ -110,11 +172,15 @@ function Glasanje({ anketaId }) {
           placeholder="Kako se zoveš?"
           value={ime}
           onChange={(e) => setIme(e.target.value)}
-          readOnly={!uredujeGlas}
+          readOnly={!uredujeGlas || trebaPrijava}
           required
         />
 
-        <p className="polje-oznaka">Označi termine u koje možeš</p>
+        <p className="polje-oznaka">
+          {odgovorAko
+            ? 'Klikni na termin: jednom za „Može”, dvaput za „Ako mora”, triput za „Ne može”'
+            : 'Označi termine u koje možeš'}
+        </p>
 
         <div className="tablica-omotac">
           <table className="glasovi">
@@ -149,11 +215,7 @@ function Glasanje({ anketaId }) {
                     const glas = sudionik.glasovi.find((g) => g.termin_id === termin.termin_id)
                     return (
                       <td key={termin.termin_id} className={jeNajbolji(termin.termin_id) ? 'najbolji' : ''}>
-                        {glas?.anketa_odgovor_id === odgovorDa ? (
-                          <span className="glas-da" role="img" aria-label="Može">✓</span>
-                        ) : (
-                          <span className="glas-ne" role="img" aria-label="Ne može">✗</span>
-                        )}
+                        {oznakaGlasa(glas?.anketa_odgovor_id)}
                       </td>
                     )
                   })}
@@ -162,30 +224,39 @@ function Glasanje({ anketaId }) {
 
               <tr className="red-moj">
                 <th scope="row">Tvoj odabir</th>
-                {anketa.termini.map((termin) => (
-                  <td key={termin.termin_id}>
-                    <input
-                      type="checkbox"
-                      aria-label={formatirajTermin(termin).datum + ' ' + formatirajTermin(termin).vrijeme}
-                      checked={odabraniTermini.includes(termin.termin_id)}
-                      onChange={(e) => promijeniTermin(termin.termin_id, e.target.checked)}
-                      disabled={!uredujeGlas || !aktivna}
-                    />
-                  </td>
-                ))}
+                {anketa.termini.map((termin) => {
+                  const stanje = odabir[termin.termin_id]
+                  const t = formatirajTermin(termin)
+                  return (
+                    <td key={termin.termin_id}>
+                      <button
+                        type="button"
+                        className={'odabir-gumb' + (stanje ? ' odabir-' + stanje : '')}
+                        aria-label={t.datum + ' ' + t.vrijeme + ': ' + (naziviOdabira[stanje] || 'Ne može')}
+                        onClick={() => promijeniTermin(termin.termin_id)}
+                        disabled={!uredujeGlas || !aktivna || nedostajePrijava}
+                      >
+                        {stanje === 'da' ? '✓' : stanje === 'ako' ? '~' : ''}
+                      </button>
+                    </td>
+                  )
+                })}
               </tr>
             </tbody>
 
-            <tfoot>
+            {!skriveni && <tfoot>
               <tr className="red-ukupno">
                 <th scope="row">Ukupno</th>
                 {anketa.termini.map((termin) => (
                   <td key={termin.termin_id} className={jeNajbolji(termin.termin_id) ? 'najbolji' : ''}>
                     {brojDa(termin.termin_id)}
+                    {brojAko(termin.termin_id) > 0 && (
+                      <span className="broj-ako"> +{brojAko(termin.termin_id)}~</span>
+                    )}
                   </td>
                 ))}
               </tr>
-            </tfoot>
+            </tfoot>}
           </table>
         </div>
 
@@ -193,7 +264,7 @@ function Glasanje({ anketaId }) {
 
         <div className="obrazac-akcije">
           {uredujeGlas ? (
-            <button className="gumb" type="submit" disabled={!ime.trim() || !aktivna}>
+            <button className="gumb" type="submit" disabled={!ime.trim() || !aktivna || nedostajePrijava}>
               Spremi glas
             </button>
           ): null}

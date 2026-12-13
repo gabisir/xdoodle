@@ -527,9 +527,113 @@ textarea.unos {
   }
 }
 
+.logo {
+  white-space: nowrap;
+}
+
+/* Odabir termina u kreiranju ankete */
+.polje {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.polje label,
+.polje .polje-oznaka {
+  margin-top: 0;
+}
+
+.postavke-vremena {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.prekidac {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.prekidac button {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 7px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.prekidac button[aria-pressed='true'] {
+  background: var(--card);
+  color: var(--primary);
+  box-shadow: var(--shadow);
+}
+
+.odabir-termina {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.odabir-termina .crtica {
+  padding-bottom: 10px;
+  color: var(--muted);
+}
+
+.odabir-termina .gumb {
+  margin-left: auto;
+}
+
+.odabir-termina .vrijeme-odabir select {
+  appearance: none;
+  -webkit-appearance: none;
+  text-align: center;
+  min-width: 56px;
+  padding: 9px 10px;
+}
+
+.vrijeme-odabir > span {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .postavke-vremena {
+    grid-template-columns: 1fr;
+  }
+
+  .odabir-termina .gumb {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
 @media (max-width: 600px) {
   .zaglavlje-sadrzaj {
     padding: 10px 14px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .nav {
+    gap: 2px;
+  }
+
+  .nav-link {
+    padding: 6px 8px;
   }
 
   .stranica {
@@ -572,4 +676,89 @@ textarea.unos {
 .korisnik-ime {
   color: var(--muted);
   padding: 0 4px;
+}
+/* Dodatne opcije ankete */
+.obrazac .opcija {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 12px;
+  font-weight: 400;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.opcija input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  accent-color: var(--primary);
+}
+
+.opcija span {
+  display: flex;
+  flex-direction: column;
+}
+
+.opcija small {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.opcija-unos {
+  max-width: 280px;
+  margin-left: 32px;
+}
+
+/* Treci odgovor u glasanju */
+.glas-ako {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  background: #fff4d6;
+  color: #a86b00;
+}
+
+.broj-ako {
+  color: #a86b00;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.odabir-gumb {
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.odabir-gumb.odabir-da {
+  border-color: var(--success);
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.odabir-gumb.odabir-ako {
+  border-color: #e0a100;
+  background: #fff4d6;
+  color: #a86b00;
+}
+
+.odabir-gumb:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.odabir-gumb:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }

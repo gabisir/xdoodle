@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import './App.css'
 import { api } from './api.js'
-import { formatirajTermin, terminTekst, inicijal } from './format.js'
+import { formatirajTermin, terminTekst, inicijal, rokTekst, zaglavljaPrijave } from './format.js'
 
 function Pregled({ anketaId }) {
   const [anketa, setAnketa] = useState(null)
@@ -11,7 +11,7 @@ function Pregled({ anketaId }) {
   const poveznica = window.location.origin + '/ankete/' + anketaId
 
   async function ucitajAnketu() {
-    const { ok, podaci } = await api('/api/ankete/' + anketaId)
+    const { ok, podaci } = await api('/api/ankete/' + anketaId, { headers: zaglavljaPrijave() })
     if (!ok) return setGreska(podaci.greska)
     setAnketa(podaci)
   }
@@ -45,16 +45,25 @@ function Pregled({ anketaId }) {
   }
 
   const odgovorDa = anketa.odgovori[0]?.anketa_odgovor_id
+  const odgovorAko = anketa.odgovori[2]?.anketa_odgovor_id
   const aktivna = anketa.status_id === 'ACTIVE'
   const ukupno = anketa.sudionici.length
+  const postavke = anketa.postavke || {}
+
+  function odgovor(sudionik, terminId) {
+    return sudionik.glasovi.find((g) => g.termin_id === terminId)?.anketa_odgovor_id
+  }
 
   function moze(sudionik, terminId) {
-    return sudionik.glasovi.some((g) => g.termin_id === terminId && g.anketa_odgovor_id === odgovorDa)
+    return odgovor(sudionik, terminId) === odgovorDa
   }
 
   const rezultati = anketa.termini.map((termin) => {
     const imena = anketa.sudionici.filter((s) => moze(s, termin.termin_id)).map((s) => s.ime)
-    return { termin, imena, broj: imena.length }
+    const imenaAko = odgovorAko
+      ? anketa.sudionici.filter((s) => odgovor(s, termin.termin_id) === odgovorAko).map((s) => s.ime)
+      : []
+    return { termin, imena, imenaAko, broj: imena.length }
   })
   const najvise = Math.max(0, ...rezultati.map((r) => r.broj))
 
@@ -64,9 +73,18 @@ function Pregled({ anketaId }) {
         <h1>{anketa.naslov}</h1>
         <p>
           <span className={aktivna ? 'znacka znacka-uspjeh' : 'znacka znacka-neaktivna'}>
-            {aktivna ? 'Aktivna' : anketa.status_id}
-          </span>
+            {aktivna ? 'Aktivna' : anketa.status_id === 'CLOSED' ? 'Zatvorena' : anketa.status_id}
+          </span>{' '}
+          {postavke.sakrij_glasove && <span className="znacka">Glasovi skriveni</span>}{' '}
+          {odgovorAko && <span className="znacka">„Ako mora”</span>}{' '}
+          {postavke.obavezna_prijava && <span className="znacka">Samo prijavljeni</span>}
         </p>
+        {postavke.rok && (
+          <p className="meta">
+            {aktivna ? 'Glasanje traje do: ' : 'Glasanje je završilo: '}
+            {rokTekst(postavke.rok)}
+          </p>
+        )}
         {anketa.lokacija && <p className="meta">Lokacija: {anketa.lokacija}</p>}
         {anketa.opis && <p>{anketa.opis}</p>}
       </section>
@@ -93,12 +111,14 @@ function Pregled({ anketaId }) {
       </section>
 
       <section className="kartica">
-        <h2>Rezultati ({ukupno} {ukupno === 1 ? 'sudionik' : 'sudionika'})</h2>
+        <h2>Rezultati{!anketa.glasovi_skriveni && ` (${ukupno} ${ukupno === 1 ? 'sudionik' : 'sudionika'})`}</h2>
 
-        {ukupno === 0 ? (
+        {anketa.glasovi_skriveni ? (
+          <p className="obavijest">Organizator je sakrio glasove. Rezultate vidi samo on.</p>
+        ) : ukupno === 0 ? (
           <p className="postavka-prazna">Još nitko nije glasao.</p>
         ) : (
-          rezultati.map(({ termin, imena, broj }) => {
+          rezultati.map(({ termin, imena, imenaAko, broj }) => {
             const najbolji = najvise > 0 && broj === najvise
             return (
               <div className={najbolji ? 'rezultat najbolji' : 'rezultat'} key={termin.termin_id}>
@@ -114,6 +134,7 @@ function Pregled({ anketaId }) {
                 </div>
                 <div className="rezultat-imena">
                   {imena.length > 0 ? 'Mogu: ' + imena.join(', ') : 'Nitko ne može'}
+                  {imenaAko.length > 0 && ' · Ako mora: ' + imenaAko.join(', ')}
                 </div>
               </div>
             )
@@ -123,7 +144,9 @@ function Pregled({ anketaId }) {
 
       <section className="kartica">
         <h2>Odgovori sudionika</h2>
-        {ukupno === 0 ? (
+        {anketa.glasovi_skriveni ? (
+          <p className="postavka-prazna">Odgovori su skriveni.</p>
+        ) : ukupno === 0 ? (
           <p className="postavka-prazna">Odgovori će se pojaviti čim netko glasa.</p>
         ) : (
           <div className="tablica-omotac">
@@ -150,15 +173,20 @@ function Pregled({ anketaId }) {
                       <span className="avatar">{inicijal(sudionik.ime)}</span>
                       {sudionik.ime}
                     </th>
-                    {anketa.termini.map((termin) => (
-                      <td key={termin.termin_id}>
-                        {moze(sudionik, termin.termin_id) ? (
-                          <span className="glas-da" role="img" aria-label="Može">✓</span>
-                        ) : (
-                          <span className="glas-ne" role="img" aria-label="Ne može">✗</span>
-                        )}
-                      </td>
-                    ))}
+                    {anketa.termini.map((termin) => {
+                      const o = odgovor(sudionik, termin.termin_id)
+                      return (
+                        <td key={termin.termin_id}>
+                          {o === odgovorDa ? (
+                            <span className="glas-da" role="img" aria-label="Može">✓</span>
+                          ) : odgovorAko && o === odgovorAko ? (
+                            <span className="glas-ako" role="img" aria-label="Ako mora">~</span>
+                          ) : (
+                            <span className="glas-ne" role="img" aria-label="Ne može">✗</span>
+                          )}
+                        </td>
+                      )
+                    })}
                   </tr>
                 ))}
               </tbody>

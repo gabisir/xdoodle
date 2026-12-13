@@ -24,6 +24,11 @@ function Anketa() {
   const [termini, setTermini] = useState([])
   const [greska, setGreska] = useState('')
   const [formatVremena, setFormatVremena] = useState('24h')
+  const [sakrijGlasove, setSakrijGlasove] = useState(false)
+  const [akoMora, setAkoMora] = useState(false)
+  const [imaRok, setImaRok] = useState(false)
+  const [rok, setRok] = useState('')
+  const [obaveznaPrijava, setObaveznaPrijava] = useState(false)
   const [vremenskaZona, setVremenskaZona] = useState(() => {
     try {
       return Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -69,13 +74,27 @@ function Anketa() {
       return
     }
 
+    let rokIso = null
+    if (imaRok) {
+      if (!rok) return setGreska('Odaberi datum i vrijeme roka za glasanje.')
+      const r = dayjs.tz(rok, vremenskaZona)
+      if (!r.isAfter(dayjs())) return setGreska('Rok za glasanje mora biti u budućnosti.')
+      rokIso = r.toISOString()
+    }
+    const postavke = {
+      sakrij_glasove: sakrijGlasove,
+      ako_mora: akoMora,
+      rok: rokIso,
+      obavezna_prijava: obaveznaPrijava,
+    }
+
     const { ok, status, podaci } = await api('/api/ankete', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: 'Bearer ' + dohvatiToken(),
       },
-      body: JSON.stringify({ naslov, lokacija, opis, termini }),
+      body: JSON.stringify({ naslov, lokacija, opis, termini, postavke }),
     })
 
     if (status === 401) {
@@ -172,50 +191,69 @@ function Anketa() {
               : 'Odaberi datum u kalendaru, zatim odaberi vrijeme termina.'}
           </p>
 
-          <label htmlFor="vremenska-zona">Vremenska zona</label>
-          <select
-            id="vremenska-zona"
-            className="unos"
-            value={vremenskaZona}
-            onChange={(z) => setVremenskaZona(z.target.value)}
-          >
-            {[...new Set([vremenskaZona, ...vremenskeZone])].map((zona) => (
-              <option key={zona} value={zona}>
-                {zona}
-              </option>
-            ))}
-          </select>
+          <div className="postavke-vremena">
+            <div className="polje">
+              <label htmlFor="vremenska-zona">Vremenska zona</label>
+              <select
+                id="vremenska-zona"
+                className="unos"
+                value={vremenskaZona}
+                onChange={(z) => setVremenskaZona(z.target.value)}
+              >
+                {[...new Set([vremenskaZona, ...vremenskeZone])].map((zona) => (
+                  <option key={zona} value={zona}>
+                    {zona}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-          <label htmlFor="format-vremena">Format vremena</label>
-          <select
-            id="format-vremena"
-            className="unos"
-            value={formatVremena}
-            onChange={(f) => setFormatVremena(f.target.value)}
-          >
-            <option value="24h">24-satni</option>
-            <option value="12h">AM/PM</option>
-          </select>
+            <div className="polje">
+              <span className="polje-oznaka">Format vremena</span>
+              <div className="prekidac" role="group" aria-label="Format vremena">
+                <button
+                  type="button"
+                  aria-pressed={formatVremena === '24h'}
+                  onClick={() => setFormatVremena('24h')}
+                >
+                  24h
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={formatVremena === '12h'}
+                  onClick={() => setFormatVremena('12h')}
+                >
+                  AM/PM
+                </button>
+              </div>
+            </div>
+          </div>
 
-          <div className="vremena-red">
-            <span>Od:</span>
-            <VrijemeOdabir
-              oznaka="Početak"
-              vrijednost={od}
-              onPromjena={setOd}
-              format12={formatVremena === '12h'}
-            />
+          <div className="odabir-termina">
+            <div className="polje">
+              <span className="polje-oznaka">Od</span>
+              <VrijemeOdabir
+                oznaka="Početak"
+                vrijednost={od}
+                onPromjena={setOd}
+                format12={formatVremena === '12h'}
+              />
+            </div>
 
-            <span>Do:</span>
-            <VrijemeOdabir
-              oznaka="Kraj"
-              vrijednost={doVremena}
-              onPromjena={setDoVremena}
-              format12={formatVremena === '12h'}
-            />
+            <span className="crtica">–</span>
 
-            <button type="button" className="gumb gumb-sporedni" onClick={dodajTermin}>
-              Dodaj termin
+            <div className="polje">
+              <span className="polje-oznaka">Do</span>
+              <VrijemeOdabir
+                oznaka="Kraj"
+                vrijednost={doVremena}
+                onPromjena={setDoVremena}
+                format12={formatVremena === '12h'}
+              />
+            </div>
+
+            <button type="button" className="gumb" onClick={dodajTermin} disabled={!datum}>
+              + Dodaj termin
             </button>
           </div>
 
@@ -240,7 +278,46 @@ function Anketa() {
 
         <section className="kartica">
           <h2>Dodatne opcije</h2>
-          <p className="postavka-prazna">Dodatne opcije ankete bit će dostupne uskoro.</p>
+          <label className="opcija">
+            <input type="checkbox" checked={sakrijGlasove} onChange={(e) => setSakrijGlasove(e.target.checked)} />
+            <span>
+              <strong>Sakrij glasove drugih sudionika</strong>
+              <small>Sudionici vide samo svoj odabir. Rezultate vidiš samo ti.</small>
+            </span>
+          </label>
+
+          <label className="opcija">
+            <input type="checkbox" checked={akoMora} onChange={(e) => setAkoMora(e.target.checked)} />
+            <span>
+              <strong>Dodaj odgovor „Ako mora”</strong>
+              <small>Uz „Može” i „Ne može” sudionici mogu označiti da im termin odgovara samo ako treba.</small>
+            </span>
+          </label>
+
+          <label className="opcija">
+            <input type="checkbox" checked={obaveznaPrijava} onChange={(e) => setObaveznaPrijava(e.target.checked)} />
+            <span>
+              <strong>Glasanje samo za prijavljene</strong>
+              <small>Sudionici moraju imati račun. Svatko može glasati samo jednom, a ime se uzima s računa.</small>
+            </span>
+          </label>
+
+          <label className="opcija">
+            <input type="checkbox" checked={imaRok} onChange={(e) => setImaRok(e.target.checked)} />
+            <span>
+              <strong>Rok za glasanje</strong>
+              <small>Nakon roka se anketa automatski zatvara ({vremenskaZona}).</small>
+            </span>
+          </label>
+          {imaRok && (
+            <input
+              className="unos opcija-unos"
+              type="datetime-local"
+              aria-label="Rok za glasanje"
+              value={rok}
+              onChange={(e) => setRok(e.target.value)}
+            />
+          )}
         </section>
 
         {greska && <p className="poruka-greske" role="alert">{greska}</p>}

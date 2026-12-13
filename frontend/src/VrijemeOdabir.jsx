@@ -33,19 +33,19 @@ function VrijemeOdabir({ vrijednost, onPromjena, format12, oznaka }) {
 
   return (
     <span className="vrijeme-odabir">
-      <select aria-label={'${oznaka}: sat'} value={format12 ? sat12 : sat} onChange={promijeniSat}>
+      <select aria-label={`${oznaka}: sat`} value={format12 ? sat12 : sat} onChange={promijeniSat}>
         {sati.map((s) => (
           <option key={s} value={s}>{dvije(s)}</option>
         ))}
       </select>
       <span>:</span>
-      <select aria-label={'${oznaka}: minute'} value={minuta} onChange={promijeniMinute}>
+      <select aria-label={`${oznaka}: minute`} value={minuta} onChange={promijeniMinute}>
         {MINUTE.map((m) => (
           <option key={m} value={m}>{dvije(m)}</option>
         ))}
       </select>
       {format12 && (
-        <select aria-label={'${oznaka}: AM/PM'} value={jePm ? 'PM' : 'AM'} onChange={promijeniAmPm}>
+        <select aria-label={`${oznaka}: AM/PM`} value={jePm ? 'PM' : 'AM'} onChange={promijeniAmPm}>
           <option value="AM">AM</option>
           <option value="PM">PM</option>
         </select>

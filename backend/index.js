@@ -18,13 +18,18 @@ const pool = new Pool({
 
 async function pripremiSifarnike() {
   await pool.query(
-    "insert into status_ankete (status_id, naziv) values ('ACTIVE', 'Aktivna') on conflict (status_id) do nothing"
+    "insert into status_ankete (status_id, naziv) values ('ACTIVE', 'Aktivna'), ('CLOSED', 'Zatvorena') on conflict (status_id) do nothing"
   );
 
   const odgovori = await pool.query('select count(*)::int as n from odgovor');
   if (odgovori.rows[0].n === 0) {
     await pool.query("insert into odgovor (naziv) values ('Može'), ('Ne može')");
     console.log('Dodani zadani odgovori (Može, Ne može).');
+  }
+  const brojOdgovora = await pool.query('select count(*)::int as n from odgovor');
+  if (brojOdgovora.rows[0].n < 3) {
+    await pool.query("insert into odgovor (naziv) values ('Ako mora')");
+    console.log('Dodan odgovor Ako mora.');
   }
 
   const zona = await pool.query(
@@ -54,6 +59,22 @@ function provjeriPrijavu(req, res, next) {
   }
 }
 
+function emailIzTokena(req) {
+  const zaglavlje = req.headers.authorization || '';
+  try {
+    return jwt.verify(zaglavlje.slice(7), JWT_TAJNA).email;
+  } catch {
+    return null;
+  }
+}
+
+async function zatvoriAkoJeIstekla(anketaId) {
+  await pool.query(
+    "update anketa set status_id = 'CLOSED' where anketa_id = $1 and status_id = 'ACTIVE' and (postavke->>'rok')::timestamptz < now()",
+    [anketaId]
+  );
+}
+
 app.get('/api/health', async (req, res) => {
   try {
     const { rows } = await pool.query('select now()');
@@ -65,7 +86,7 @@ app.get('/api/health', async (req, res) => {
 });
 
 app.post('/api/ankete', provjeriPrijavu, async (req, res) => {
-  const { naslov, opis, lokacija, termini = [] } = req.body;
+  const { naslov, opis, lokacija, termini = [], postavke = {} } = req.body;
   if (!naslov?.trim()) {
     return res.status(400).json({ greska: 'Naziv ankete je obavezan' });
   }
@@ -73,14 +94,26 @@ app.post('/api/ankete', provjeriPrijavu, async (req, res) => {
     return res.status(400).json({ greska: 'Dodaj barem jedan termin' });
   }
 
-  const ponudeni = await pool.query('select odgovor_id from odgovor order by odgovor_id limit 2');
-  if (ponudeni.rows.length < 2) {
+  const rok = postavke.rok ? new Date(postavke.rok) : null;
+  if (rok && (isNaN(rok) || rok <= new Date())) {
+    return res.status(400).json({ greska: 'Rok za glasanje mora biti u budućnosti' });
+  }
+  const spremljenePostavke = {
+    sakrij_glasove: !!postavke.sakrij_glasove,
+    ako_mora: !!postavke.ako_mora,
+    rok: rok ? rok.toISOString() : null,
+    obavezna_prijava: !!postavke.obavezna_prijava,
+  };
+
+  const brojPonudenih = spremljenePostavke.ako_mora ? 3 : 2;
+  const ponudeni = await pool.query('select odgovor_id from odgovor order by odgovor_id limit $1', [brojPonudenih]);
+  if (ponudeni.rows.length < brojPonudenih) {
     return res.status(500).json({ greska: 'Šifarnik odgovora nije popunjen u bazi' });
   }
 
   const { rows } = await pool.query(
-    "insert into anketa (email_organizatora, naslov, opis, lokacija, status_id) values ($1, $2, $3, $4, 'ACTIVE') returning anketa_id",
-    [req.korisnik, naslov.trim(), opis, lokacija]
+    "insert into anketa (email_organizatora, naslov, opis, lokacija, status_id, postavke) values ($1, $2, $3, $4, 'ACTIVE', $5) returning anketa_id",
+    [req.korisnik, naslov.trim(), opis, lokacija, spremljenePostavke]
   );
   const id = rows[0].anketa_id;
   for (const t of termini) {
@@ -94,11 +127,15 @@ app.post('/api/ankete', provjeriPrijavu, async (req, res) => {
 
 app.get('/api/ankete/:id', async (req, res) => {
   const id = req.params.id;
+  await zatvoriAkoJeIstekla(id);
   const anketa = await pool.query('select * from anketa where anketa_id = $1', [id]);
   if (!anketa.rows.length) return res.status(404).json({ greska: 'Anketa ne postoji' });
 
   const termini = await pool.query('select * from termin where anketa_id = $1 order by vrijeme_pocetka', [id]);
-  const odgovori = await pool.query('select * from anketa_odgovor where anketa_id = $1 order by odgovor_id', [id]);
+  const odgovori = await pool.query(
+    'select ao.*, o.naziv from anketa_odgovor ao join odgovor o using (odgovor_id) where ao.anketa_id = $1 order by ao.odgovor_id',
+    [id]
+  );
   const sudionici = await pool.query(
     'select s.sudionik_id, s.ime, json_agg(g) as glasovi ' +
     'from glas g join sudionik s using (sudionik_id) join termin t using (termin_id) ' +
@@ -106,7 +143,21 @@ app.get('/api/ankete/:id', async (req, res) => {
     [id]
   );
 
-  res.json({ ...anketa.rows[0], termini: termini.rows, odgovori: odgovori.rows, sudionici: sudionici.rows });
+  const a = anketa.rows[0];
+  const email = emailIzTokena(req);
+  const jeOrganizator = email === a.email_organizatora;
+  const mojGlas = email ? await nadiMogSudionika(id, email) : null;
+  const skriveni = !!a.postavke?.sakrij_glasove && !jeOrganizator;
+
+  res.json({
+    ...a,
+    termini: termini.rows,
+    odgovori: odgovori.rows,
+    sudionici: skriveni ? [] : sudionici.rows,
+    glasovi_skriveni: skriveni,
+    je_organizator: jeOrganizator,
+    moj_glas: mojGlas,
+  });
 });
 
 async function spremiGlasove(sudionikId, glasovi) {
@@ -115,8 +166,30 @@ async function spremiGlasove(sudionikId, glasovi) {
   }
 }
 
+async function nadiMogSudionika(anketaId, email) {
+  const { rows } = await pool.query(
+    'select s.sudionik_id, json_agg(g) as glasovi ' +
+    'from sudionik s join glas g using (sudionik_id) join termin t using (termin_id) ' +
+    'where t.anketa_id = $1 and s.email = $2 group by s.sudionik_id limit 1',
+    [anketaId, email]
+  );
+  return rows[0] || null;
+}
+
+async function prijavljeniGlasac(req, res, anketa) {
+  if (!anketa.postavke?.obavezna_prijava) return {};
+  const email = emailIzTokena(req);
+  const { rows } = await pool.query('select ime, prezime, email from korisnik where email = $1', [email]);
+  if (!rows.length) {
+    res.status(401).json({ greska: 'Za glasanje u ovoj anketi moraš biti prijavljen' });
+    return null;
+  }
+  return { ime: rows[0].ime + ' ' + rows[0].prezime, email: rows[0].email };
+}
+
 async function jeAnketaAktivna(anketaId, res) {
-  const { rows } = await pool.query('select status_id from anketa where anketa_id = $1', [anketaId]);
+  await zatvoriAkoJeIstekla(anketaId);
+  const { rows } = await pool.query('select status_id, postavke from anketa where anketa_id = $1', [anketaId]);
   if (!rows.length) {
     res.status(404).json({ greska: 'Anketa ne postoji' });
     return false;
@@ -125,20 +198,46 @@ async function jeAnketaAktivna(anketaId, res) {
     res.status(403).json({ greska: 'Anketa nije aktivna' });
     return false;
   }
-  return true;
+  return rows[0];
 }
 
 app.post('/api/ankete/:id/glasovi', async (req, res) => {
-  if (!(await jeAnketaAktivna(req.params.id, res))) return;
-  const { rows } = await pool.query('insert into sudionik (ime) values ($1) returning sudionik_id', [req.body.ime]);
+  const anketa = await jeAnketaAktivna(req.params.id, res);
+  if (!anketa) return;
+  const glasac = await prijavljeniGlasac(req, res, anketa);
+  if (!glasac) return;
+
+  if (glasac.email) {
+    const postojeci = await nadiMogSudionika(req.params.id, glasac.email);
+    if (postojeci) {
+      await pool.query('delete from glas where sudionik_id = $1', [postojeci.sudionik_id]);
+      await spremiGlasove(postojeci.sudionik_id, req.body.glasovi);
+      return res.json({ sudionik_id: postojeci.sudionik_id });
+    }
+  }
+
+  const { rows } = await pool.query(
+    'insert into sudionik (ime, email) values ($1, $2) returning sudionik_id',
+    [glasac.ime || req.body.ime, glasac.email || null]
+  );
   await spremiGlasove(rows[0].sudionik_id, req.body.glasovi);
   res.json({ sudionik_id: rows[0].sudionik_id });
 });
 
 app.put('/api/ankete/:id/glasovi/:sudionikId', async (req, res) => {
-  if (!(await jeAnketaAktivna(req.params.id, res))) return;
+  const anketa = await jeAnketaAktivna(req.params.id, res);
+  if (!anketa) return;
+  const glasac = await prijavljeniGlasac(req, res, anketa);
+  if (!glasac) return;
   const id = req.params.sudionikId;
-  await pool.query('update sudionik set ime = $1 where sudionik_id = $2', [req.body.ime, id]);
+
+  if (glasac.email) {
+    const vlasnik = await pool.query('select email from sudionik where sudionik_id = $1', [id]);
+    if (vlasnik.rows[0]?.email !== glasac.email) {
+      return res.status(403).json({ greska: 'Možeš urediti samo svoj glas' });
+    }
+  }
+  await pool.query('update sudionik set ime = $1 where sudionik_id = $2', [glasac.ime || req.body.ime, id]);
   await pool.query('delete from glas where sudionik_id = $1', [id]);
   await spremiGlasove(id, req.body.glasovi);
   res.json({ ok: true });

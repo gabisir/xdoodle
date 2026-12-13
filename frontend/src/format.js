@@ -18,3 +18,18 @@ export function terminTekst(termin) {
 export function inicijal(ime) {
   return (ime || '?').trim().charAt(0).toUpperCase()
 }
+export function rokTekst(iso) {
+  return new Date(iso).toLocaleString('hr-HR', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'numeric',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+export function zaglavljaPrijave() {
+  const token = localStorage.getItem('token')
+  return token ? { Authorization: 'Bearer ' + token } : {}
+}

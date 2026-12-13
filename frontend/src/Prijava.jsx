@@ -20,7 +20,8 @@ function Prijava() {
     if (!ok) return setGreska(podaci.greska)
 
     spremiPrijavu(podaci.token, podaci.korisnik)
-    window.location.href = '/moje_ankete'
+    const povratak = new URLSearchParams(window.location.search).get('povratak')
+    window.location.href = povratak && povratak.startsWith('/') && !povratak.startsWith('//') ? povratak : '/moje_ankete'
   }
 
   return (
